@@ -3,6 +3,8 @@ import re
 import torch
 
 from .model import DEVICE, get_model
+from .particles import (GENITIVE_FORM, GENITIVE_RE, SAFE_WHITELIST,  # noqa: F401
+                        fix_genitive_particles)
 
 TSHEG = "\u0f0b"
 
@@ -14,11 +16,6 @@ VOWEL_FIX = {"འཾ": "འི", "འྀ": "འི"}
 def pre_process_text(text):
     text = re.sub(r'\s+་', '་', text)
     return re.sub(r'་{2,}', '་', text)
-
-PARTICLE_RE = re.compile(r'([འཱིེོུྲླྣྭ]|གྲྭ)་ཏུ([འ་\s།])')
-
-def post_process_particles(text):
-    return PARTICLE_RE.sub(r'\1་རུ\2', text)
 
 def normalize(text):
     syls, out, i = text.split(TSHEG), [], 0
@@ -123,7 +120,7 @@ def correct_lines(lines, device=DEVICE, normalize_output=True, add_shad_space=Fa
         if normalize_output:
             out = normalize(out)
         if fix_particles:
-            out = post_process_particles(out)
+            out = fix_genitive_particles(out)
         if add_shad_space:
             out = space_after_shad(out)
         results.append(out)
