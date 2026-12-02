@@ -108,6 +108,35 @@ Two coordinate systems are used and are not mixed: `edits` are offsets into the 
 unchanged and is listed in `meta.failed_lines`. `tibetan-spellcheck input.txt --json` writes `input.corrected.json`;
 `--text "..." --json` prints the JSON. The plain output is unchanged.
 
+## Guards (optional, off by default)
+
+The model changes some text that was already right. On the 1,244 already-correct test lines it changed 36% of
+them (35.6%), and about half of its edits on real OCR lines are wrong (correction precision 0.52). Guards keep only the
+edits the model was confident about and put the rest back to the original text.
+
+    tibetan-spellcheck input.txt --guards balanced     # or strict; also guards="balanced" in Python and REST
+    # config.yaml:  guards: "balanced"
+
+For each piece it corrects, the model gives a confidence (its length-normalised beam log-probability). An edit inside a
+piece below the cut-off is rejected, along with edits that only add or drop a trailing tsheg or shad, and edits
+inside a mantra or a quotation. Each edit is judged on its own, so one rejected edit does not discard the good ones
+beside it. `--json` lists every rejected edit under `guards.rejected`, with the text the model wanted.
+
+Measured with `BDRC/tibetan-byt5-v12b` on the frozen test split (895 real OCR lines and 1,244 already-correct
+lines). The settings were chosen on the validation split and run once on the test split; the two agree.
+
+| | Edit precision | Edit recall | Already-correct lines changed |
+|---|---:|---:|---:|
+| `off` (model as released) | 0.520 | 0.286 | 35.6% |
+| `balanced` | 0.620 | 0.204 | 16.7% |
+| `strict` | 0.706 | 0.153 | 9.1% |
+
+Precision is the share of the model's edits that are right; recall is the share of real errors fixed (syllable-level,
+scored as in `scripts/eval/eval_csc.py`). Fewer wrong edits costs real fixes: that trade is the whole choice
+between the three. The cut-offs are quantiles of this model's scores, so they apply to v12b only. To re-tune:
+`scripts/predict_scored.py` records the scores and `scripts/guard_tune.py`
+searches the settings on validation rows.
+
 ## Particle post-processing (optional, off by default)
 
 With `fix_particles=True` (Python and REST) or `--fix-particles` (CLI), the output of the model goes through
@@ -120,6 +149,15 @@ repeated phrases that break the rule on purpose). The model already writes these
 time, so this is a safety net and is experimental. Details and limits are in the
 [package README](packages/tibetan-particles/README.md).
 
+`particle_groups` (config), `--particle-groups` (CLI) or `particle_groups` (REST) choose which rules step 4 runs; the
+default is `genitive` (with agentive), `quote`, `inclusive`, `ending`, `question`, `ladon` and `converb`; `connective` is also available. The rules and their tables
+are in the [package README](packages/tibetan-particles/README.md).
+
+`particles_backend` is `botok` by default: the run stops with an error, before the model loads, if Botok cannot be
+loaded. `regex` runs a plain string rule for the genitive, quote and inclusive rules instead. Every detailed result and
+`--json` output records the backend that ran (`off`, `botok-py`, `botok-rs` or `regex`) under `particles.backend` and
+`meta.particles_backend`.
+
 With `protect_spans` on (the default whenever the particle step runs), the step leaves two kinds of text alone: a
 clause between shads that is Sanskrit transliteration (a mantra), and text inside a pair of quotation marks (“…”, «…»,
 「…」, "…"). The model still corrects those blocks; only the particle rule is kept out. Quotation marked only with
@@ -127,8 +165,8 @@ clause between shads that is Sanskrit transliteration (a mantra), and text insid
 
 Use the rule on its own:
 
-    from tibetan_particles import fix_genitive_particles
-    fix_genitive_particles("བོད་གྱི་སྐད་ཡིག།")   # "བོད་ཀྱི་སྐད་ཡིག།"
+    from tibetan_particles import fix_particles
+    fix_particles("བོད་གྱི་སྐད་ཡིག།")   # "བོད་ཀྱི་སྐད་ཡིག།"
 
 ## Tests
 
@@ -146,7 +184,7 @@ environment that has torch and transformers:
 
     python -m unittest discover -s tests -t .
 
-They check that the defaults are unchanged, that a function argument beats the config file, the JSON output (the reported spans
+They check that the defaults are unchanged, the guard rules, that a function argument beats the config file, the JSON output (the reported spans
 rebuild the corrected text exactly), protected spans, a failing line, and the CLI.
 
 To list what the rule would change on a file of clean text:

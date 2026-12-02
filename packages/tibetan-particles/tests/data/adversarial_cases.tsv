@@ -23,7 +23,7 @@ compound	མི་གི་ཁང་པ་དང་ཁྱི་གི་ཁང�
 compound	སྐྱེས་པ་ཀྱི་དོན་དང་མ་གི་དོན།	པ and མ are one-letter syllables
 quote	ཁོང་གིས་དེ་ལྟར་ཞེས་སྨྲས་ཏེ་ཁྱོད་ཀྱི་མིང་ཅི་ཡིན་ཞེས་དྲིས།	ཞེས as a quotation marker; ཁོང་གིས and ཁྱོད་ཀྱི correct
 quote	ཆོས་ཀྱི་རྒྱལ་པོ་ཞེས་བྱ་བ་འདི་མཐོང་།	ཞེས་བྱ་བ
-quote	སློབ་དཔོན་གྱིས་ཅེས་གསུངས་སོ།	སློབ་དཔོན་གྱིས: ན takes གྱིས, then ཅེས
+quote	སློབ་དཔོན་གྱིས་ཞེས་གསུངས་སོ།	སློབ་དཔོན་གྱིས: ན takes གྱིས, then ཅེས
 quote	ཞེས་པ་འདི་ནི་ཡིག་གི་ནང་ཚན་ཡིན།	ཞེས་པ; ཡིག་གི correct
 quote	ཅེས་བརྗོད་པ་ལས་ཀྱིས་གཟིགས།	ཅེས; ལས་ཀྱིས correct
 sgra_bsdus	སངས་རྒྱས་ཀྱི་བསྟན་པའི་སྙིང་པོ་ནི་བྱང་ཆུབ་སེམས་ཀྱི་ཡིན།	བསྟན་པའི; both ཀྱི after ས are correct
@@ -45,3 +45,12 @@ long_clauses	སྔོན་བྱོན་དམ་པའི་གསུང་�
 honorific_nominal	ཆོས་ཞིབ་འཇུག་བྱེད་མཁན་གྱི་སློབ་མ་ཚོས་དཔེ་དེབ་དེ་ཤིན་ཏུ་ལེགས་པར་བཀླགས།	realistic regression: nominalizer མཁན then གྱི (ན takes གྱི); verb བཀླགས corrected from བཀཀ
 honorific_nominal	བླ་མ་དམ་པས་གསུང་ཆོས་གནང་བའི་དུས་སུ་དད་ལྡན་མང་པོ་འཚོགས།	realistic regression: དམ་པས is པ plus agentive ས attached; གནང་བའི contraction
 honorific_nominal	སྤྲུལ་སྐུ་རིན་པོ་ཆེས་གསུང་བཤད་ཟབ་མོ་གནང་སྟེ་ཐམས་ཅད་ཡིད་ཆེས་པར་མཛད།	realistic regression: ཆེས is ཆེ plus agentive ས fused into one syllable, so the rule never sees a separate particle
+lexical_lookalike	སྨན་གྱི་ཆིང་གིས་ནད་སེལ།	ཆིང་ is a word; སྨན་གྱི and ཆིང་གིས are both already correct
+lexical_lookalike	ཤིང་གི་སྒོ་དང་ཤིང་གིས་བཟོས་པའི་ཁང་པ།	ཤིང་ (wood) followed by correct གི and གིས
+lexical_lookalike	ནགས་ཚལ་གྱི་ཤིང་རྣམས་གཅོད་བཞིན་འདུག	ཤིང་ as a noun after a correct genitive
+lexical_lookalike	ཤིང་ཤུན་གྱི་སྨན་དེ་ཡག་པོ་འདུག	compound ཤིང་ཤུན (bark) then correct གྱི
+lexical_lookalike	ལྕགས་དང་ཤིང་གི་བར་དུ་གནས་པའི་སྒོ།	ཤིང་ between དང་ and a correct གི
+lexical_lookalike	ཆིང་རིགས་ཀྱི་དྲི་མ་སེལ་བར་བྱེད།	compound ཆིང་རིགས then correct ཀྱི
+lexical_lookalike	སྨན་ཆིང་དང་རྩི་སྨན་གྱི་ཕན་ཡོན།	སྨན་ཆིང་ noun phrase; རྩི་སྨན་གྱི correct
+lexical_lookalike	ཤིང་གི་མེ་ཏོག་དང་འབྲས་བུ་སྨིན།	ཤིང་གི then a coordinate noun phrase
+lexical_lookalike	ཆིང་གི་ཚོང་ཁང་དུ་མི་མང་པོ་འདུག	ཆིང་གི then ཚོང་ཁང and དུ

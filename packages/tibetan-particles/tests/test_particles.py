@@ -30,6 +30,7 @@ FIXES = [
     ("ཡུལ་ཀྱི་མི་མང་།", "ཡུལ་གྱི་མི་མང་།"),               # ལ -> གྱི
     ("མིག་གྱི་ཤེས་པ་ཡིན།", "མིག་གི་ཤེས་པ་ཡིན།"),         # ག -> གི
     ("ཁྱིམ་ཀྱིས་ལས་ཀ་བྱས།", "ཁྱིམ་གྱིས་ལས་ཀ་བྱས།"),      # agentive, མ -> གྱིས
+    ("ཆིང་གི་རིགས་དང་ཆིང་གྱིས་བཟོས་པའི་སྨན།", "ཆིང་གི་རིགས་དང་ཆིང་གིས་བཟོས་པའི་སྨན།"),   # ང -> གིས after a ཆིང་ word
 ]
 
 # Text that must come back unchanged
@@ -143,15 +144,21 @@ class TestBotok(unittest.TestCase):
                 fix_genitive_particles("ཡིག་གྱི་ནང་ན།", use_botok=True)
 
 
-class TestFallback(unittest.TestCase):
-    def test_auto_mode_falls_back_to_regex_when_botok_is_unavailable(self):
-        with mock.patch.object(particles, "tokenize", return_value=None):
+class TestBotokIsRequired(unittest.TestCase):
+    def test_default_raises_when_no_botok_tokenizer_is_active(self):
+        with mock.patch.object(particles, "active_backend", return_value=None):
+            for call in (fix_genitive_particles, genitive_edits):
+                with self.assertRaisesRegex(RuntimeError, "Botok"):
+                    call(FIXES[0][0])
+
+    def test_string_rule_is_still_available_on_request(self):
+        with mock.patch.object(particles, "active_backend", return_value=None):
             for wrong, expected in FIXES:
                 with self.subTest(text=wrong):
-                    self.assertEqual(fix_genitive_particles(wrong), expected)
+                    self.assertEqual(fix_genitive_particles(wrong, False), expected)
             for text in CLEAN:
                 with self.subTest(text=text):
-                    self.assertEqual(fix_genitive_particles(text), text)
+                    self.assertEqual(fix_genitive_particles(text, False), text)
 
 
 class TestCleanTextFalsePositives(unittest.TestCase):
