@@ -17,6 +17,17 @@ This repository holds two Python packages:
 
 | `tibetan-particles` (Rust) | `packages/tibetan-particles-rs/` | The same rule in Rust, using botok-rs, with Python bindings (`tibetan_particles_rs`). See its [README](packages/tibetan-particles-rs/README.md). |
 
+Other folders:
+
+| Path | What it holds |
+|---|---|
+| `train.py`, `infer.py`, `option.py`, `metrics.py`, `compute_parameter.py`, `f1_curve.py`, `model/`, `dataloader/` | The original TiSpell training and evaluation code (RoBERTa models); they import each other, so run them from the repository root |
+| `app.py` | The Gradio demo |
+| `scripts/` | One-off tools: dataset preparation (`prepare_tispell_data/`), audits, the guard tuning and scoring scripts |
+| `scripts/data_tools/` | Dataset builders and analyses (`build_filtered_set.py`, `datachecker.py`, `noop_baseline.py`, `triage_categories.py`, ...); they read paths relative to the repository root |
+| `analysis/` | Notes and generated reports (`analysis/reports/`) |
+| `tests/` | The tests for `tibetan_spellcheck` |
+
 `tibetan-spellcheck` depends on the Python `tibetan-particles`. The rule package can also be installed and used on its own.
 The Rust crate is a second implementation of the same rule. On 7,678 test sentences (clean and with wrong particles) its
 edits and output were identical to the Python package's, and it ran about 4–5 times faster than Python on the rule
@@ -146,12 +157,12 @@ final letter of the previous syllable calls for. It only replaces: it never inse
 Measured on the 3,839 reviewed test sentences with model v12b, it changes correction F1 by +0.002 on real OCR
 rows and 0.000 overall, which is inside the noise, and on clean text it alters 0.31% of sentences (some of them
 repeated phrases that break the rule on purpose). The model already writes these particles correctly almost every
-time, so this is a safety net and is experimental. Details and limits are in the
-[package README](packages/tibetan-particles/README.md).
+time, so this is a safety net and is experimental. Details are in the
+[rules](packages/tibetan-particles/docs/RULES.md) and [development](packages/tibetan-particles/docs/DEVELOPMENT.md) pages of the package.
 
 `particle_groups` (config), `--particle-groups` (CLI) or `particle_groups` (REST) choose which rules step 4 runs; the
 default is `genitive` (with agentive), `quote`, `inclusive`, `ending`, `question`, `ladon` and `converb`; `connective` is also available. The rules and their tables
-are in the [package README](packages/tibetan-particles/README.md).
+are in the [rules page](packages/tibetan-particles/docs/RULES.md).
 
 `particles_backend` is `botok` by default: the run stops with an error, before the model loads, if Botok cannot be
 loaded. `regex` runs a plain string rule for the genitive, quote and inclusive rules instead. Every detailed result and
@@ -177,7 +188,7 @@ The rule package has its own tests (no model needed):
     TIBETAN_PARTICLES_TOKENIZER=none python -m unittest discover -s tests   # string rule only
 
 They cover the swap rule, hand-written safety sentences, Botok tag pins, the botok-rs offset conversion, and a check
-that the package imports without torch. See the package README for what they do not cover.
+that the package imports without torch. The package's [development page](packages/tibetan-particles/docs/DEVELOPMENT.md) lists what each test file checks.
 
 The pipeline tests need no model or weights (a stand-in model is used). Run them from the repository root with an
 environment that has torch and transformers:
