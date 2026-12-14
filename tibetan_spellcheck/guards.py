@@ -16,9 +16,11 @@ Rules (each is off unless set):
 
 The two dictionary rules need the `hunspell` program and the hunspell-bo dictionary.
 """
+import os
 import re
 import shutil
 import subprocess
+from pathlib import Path
 from dataclasses import dataclass, fields
 from difflib import SequenceMatcher
 from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
@@ -52,6 +54,29 @@ PRESETS = {
     "balanced": GuardSettings(min_score=-0.0167, skip_edge_only=True, protect=True),
     "strict": GuardSettings(min_score=-0.0095, skip_edge_only=True, protect=True),
 }
+
+
+def with_word_check(preset, check_words):
+    """The guard settings for one run. `check_words` turns on both dictionary rules."""
+    base = PRESETS[preset]
+    if not check_words:
+        return base
+    if base is None:
+        return GuardSettings(reject_valid_swap=True, require_valid_new=True)
+    return GuardSettings(base.min_score, base.skip_edge_only, base.protect,
+                         True, True, base.max_change_ratio)
+
+
+def default_dictionary():
+    """hunspell-bo path without the .dic suffix. `TISPELL_HUNSPELL_DIC` wins."""
+    env = os.environ.get("TISPELL_HUNSPELL_DIC", "").strip()
+    if env:
+        return env
+    for parent in Path(__file__).resolve().parents:
+        cand = parent / "external" / "hunspell-bo" / "bo"
+        if Path(str(cand) + ".dic").is_file():
+            return str(cand)
+    return "bo"
 
 
 @dataclass

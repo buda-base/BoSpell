@@ -12,6 +12,7 @@ The form of a particle is decided by the final letter of the syllable before it.
 | `ladon` | དུ ཏུ (and སུ after ས) | ག བ → ཏུ · ང ད ན ར ལ མ → དུ · ས → སུ |
 | `connective` | ཏེ སྟེ (also looks for དེ) | ས ན ར ལ → ཏེ · ང ག བ → སྟེ |
 | `converb` | ཅིང ཤིང | ས → ཤིང · ད ག བ → ཅིང (ན has no rule: ཅིང and ཞིང both occur) |
+| `indefinite` | ཅིག ཞིག ཤིག | ད → ཅིག · མ → ཞིག (other letters are below the 95% bar in the corpus: ག 88%, ང 95% borderline, ན 86%, ས 77%, ལ 92%) |
 
 The tables hold the final letters where at least 95% of the corrected lines of the Tibetan spell-check corpus use
 the form (for the rules that need Botok, counted over the syllables Botok tags as particles, at least 50 of them per
@@ -44,3 +45,7 @@ transliteration: at least two syllables with a mark only Sanskrit uses, or one t
 between a matching pair of quotation marks (“…” ‘…’ «…» 「…」 『…』 "…" ༺…༻). Detection is deliberately
 conservative, and quotation marked only with ཞེས / ཅེས and no bracket is not detected. With `protect=False`
 (the default) the output equals `fix_particles`.
+
+## ད་དྲག (invisible second suffix ད)
+
+Some non-verb syllables (ཀུན ཤིན འོན དོན རྒྱལ རྩལ ཡུན ལན and the others in `DA_DRAG` in `rules.py`) carry an unwritten ད. After them the particle for the written final letter (ཀུན་གྱི) and the particle for ད (ཀུན་ཀྱི) are both accepted, so neither is rewritten into the other. A form that fits neither is still fixed. Verbs are not covered: their ད་དྲག is optional and inconsistent. Source: https://github.com/eroux/tibetan-spellchecker/blob/master/doc/second-suffix-da.md

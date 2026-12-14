@@ -4,10 +4,15 @@ from unittest import mock
 
 from tests.stub import C, fake_model, fake_model_scored
 from tibetan_spellcheck.config import Settings
-from tibetan_spellcheck.guards import PRESETS, GuardSettings, apply_guards, find_edits, piece_spans
+from tibetan_spellcheck.guards import (PRESETS, GuardSettings, apply_guards, default_dictionary,
+                                       find_edits, make_invalid_fn, piece_spans, with_word_check)
 
-SENT = "སྐད་ཡིག།ཁང་ཀྱི་ནང་ན།"            # piece 1 has the ཡིག fix, piece 2 the ཀྱི change
-SENT_FIXED = "སྐད་ཡིགས།ཁང་གྱི་ནང་ན།"
+# Two shad-pieces. The first has the sure ཡིག fix and no ཀྱི. The second has the unsure ཀྱི change.
+SENT = "དེ་རིང་སློབ་གྲྭ་ནས་སྐད་ཡིག།ཁང་ཀྱི་ནང་ནས་དཔེ་ཆ་རྙིང་པ་ཁག་ཅིག་རྙེད་སོང་བས་དགའ་པོ་བྱུང་།"
+SENT_FIXED = "དེ་རིང་སློབ་གྲྭ་ནས་སྐད་ཡིགས།ཁང་གྱི་ནང་ནས་དཔེ་ཆ་རྙིང་པ་ཁག་ཅིག་རྙེད་སོང་བས་དགའ་པོ་བྱུང་།"
+SENT_KEPT = "དེ་རིང་སློབ་གྲྭ་ནས་སྐད་ཡིགས།ཁང་ཀྱི་ནང་ནས་དཔེ་ཆ་རྙིང་པ་ཁག་ཅིག་རྙེད་སོང་བས་དགའ་པོ་བྱུང་།"
+SURE = "དེ་རིང་སློབ་གྲྭ་ནས་སྐད་ཡིག།"
+SURE_FIXED = "དེ་རིང་སློབ་གྲྭ་ནས་སྐད་ཡིགས།"
 
 
 class TestRules(unittest.TestCase):
@@ -18,7 +23,7 @@ class TestRules(unittest.TestCase):
 
     def test_low_confidence_piece_is_put_back_and_the_confident_one_kept(self):
         out, edits = apply_guards(SENT, SENT_FIXED, [-0.001, -0.05], GuardSettings(min_score=-0.01))
-        self.assertEqual(out, "སྐད་ཡིགས།ཁང་ཀྱི་ནང་ན།")
+        self.assertEqual(out, SENT_KEPT)
         rejected = [e for e in edits if not e.accepted]
         self.assertEqual([(e.original, e.reason) for e in rejected], [("ཀྱི་", "low_confidence")])
 
@@ -28,7 +33,7 @@ class TestRules(unittest.TestCase):
         self.assertEqual(edits[0].reason, "edge_only")
 
     def test_protected_span_blocks_an_edit_inside_it(self):
-        text = "ཨོཾ་ཀྱི་ཧཱུྃ།"
+        text = "ཨོཾ་ཧཱུྃ་བོད་ཀྱི་པདྨ་ཧཱུྃ་ཞེས་བཟླས་བརྗོད་བྱས་ནས་སེམས་ལ་ཞི་བདེ་ཐོབ།"
         pos = text.index("ཀྱི")
         out, edits = apply_guards(text, text.replace("ཀྱི", "གྱི"), [-0.001],
                                   GuardSettings(protect=True), protected=[(0, len(text))])
@@ -55,9 +60,8 @@ class TestRules(unittest.TestCase):
     def test_a_confident_fix_next_to_an_unsure_one_is_not_dragged_down(self):
         # a shad followed directly by the next syllable ("ཡིག།ཁང་") must not fuse the two changes
         # into one edit, or the unsure second piece would veto the confident first one
-        orig, new = "སྐད་ཡིག།ཁང་ཀྱི་ནང་ན།", "སྐད་ཡིགས།ཁང་གྱི་ནང་ན།"
-        out, edits = apply_guards(orig, new, [-0.001, -0.09], GuardSettings(min_score=-0.01))
-        self.assertEqual(out, "སྐད་ཡིགས།ཁང་ཀྱི་ནང་ན།")
+        out, edits = apply_guards(SENT, SENT_FIXED, [-0.001, -0.09], GuardSettings(min_score=-0.01))
+        self.assertEqual(out, SENT_KEPT)
         self.assertEqual(len(edits), 2)
 
     def test_unchanged_text_has_no_edits(self):
@@ -72,12 +76,56 @@ class TestRules(unittest.TestCase):
         self.assertLess(PRESETS["strict"].min_score, 0)
         self.assertGreater(PRESETS["strict"].min_score, PRESETS["balanced"].min_score)
 
+    def test_a_new_syllable_the_dictionary_rejects_is_put_back(self):
+        bad = lambda sylls: {"ཟཟ"} & set(sylls)
+        out, edits = apply_guards("ཀ་ཁ་", "ཀ་ཟཟ་", settings=GuardSettings(require_valid_new=True),
+                                  invalid=bad)
+        self.assertEqual(out, "ཀ་ཁ་")
+        self.assertEqual(edits[0].reason, "new_not_a_word")
+
+    def test_a_swap_of_two_real_words_is_put_back(self):
+        out, edits = apply_guards("ཀ་ཁ་", "ཀ་ག་", settings=GuardSettings(reject_valid_swap=True),
+                                  invalid=lambda sylls: set())
+        self.assertEqual(out, "ཀ་ཁ་")
+        self.assertEqual(edits[0].reason, "valid_swap")
+
+    def test_a_misspelling_fixed_to_a_real_word_is_kept(self):
+        bad = lambda sylls: {"ཟཟ"} & set(sylls)
+        settings = GuardSettings(require_valid_new=True, reject_valid_swap=True)
+        out, edits = apply_guards("ཀ་ཟཟ་", "ཀ་ཁ་", settings=settings, invalid=bad)
+        self.assertEqual(out, "ཀ་ཁ་")
+        self.assertTrue(edits[0].accepted)
+
+    def test_word_check_is_off_unless_asked_and_on_adds_both_rules(self):
+        self.assertIsNone(with_word_check("off", False))
+        on = with_word_check("off", True)
+        self.assertTrue(on.require_valid_new and on.reject_valid_swap)
+        both = with_word_check("balanced", True)
+        self.assertEqual(both.min_score, PRESETS["balanced"].min_score)
+        self.assertTrue(both.require_valid_new and both.reject_valid_swap)
+
+    def test_hunspell_bo_accepts_bdag_and_rejects_bangag(self):
+        invalid = make_invalid_fn(default_dictionary())
+        self.assertEqual(invalid(["བདག", "བངག"]), {"བངག"})
+
 
 class TestPipelineWithGuards(unittest.TestCase):
     def test_guards_must_be_a_known_name(self):
         for bad in ("loose", "", None, 1):
             with self.assertRaises(ValueError):
                 Settings(guards=bad)
+
+    @mock.patch.object(C, "generate_batch", fake_model)
+    def test_check_words_puts_back_a_syllable_the_dictionary_rejects(self):
+        def reject(sylls):
+            return {s for s in sylls if s == "ཡིགས"}
+        line = "སྐད་ཡིག།"
+        with mock.patch.object(C, "generate_batch_scored", side_effect=AssertionError):
+            with mock.patch.object(C, "_word_checker", return_value=reject):
+                out = C.correct_detailed([line], check_words=True)[0]
+        self.assertEqual(out["corrected"], line)
+        self.assertEqual(out["guards"]["rejected"][0]["reason"], "new_not_a_word")
+        self.assertTrue(out["guards"]["check_words"])
 
     @mock.patch.object(C, "generate_batch", fake_model)
     def test_off_does_not_need_scores(self):
@@ -89,7 +137,7 @@ class TestPipelineWithGuards(unittest.TestCase):
     def test_balanced_puts_back_the_unsure_edit_and_reports_it(self):
         d = C.correct_detailed([SENT], guards="balanced")[0]
         # strict/balanced cut-offs are -0.0095 / -0.0167: the -0.05 piece is rejected
-        self.assertEqual(d["corrected"], "སྐད་ཡིགས།ཁང་ཀྱི་ནང་ན།")
+        self.assertEqual(d["corrected"], SENT_KEPT)
         self.assertEqual(d["guards"]["preset"], "balanced")
         reasons = [r["reason"] for r in d["guards"]["rejected"]]
         self.assertTrue(reasons and set(reasons) == {"low_confidence"})
@@ -99,19 +147,19 @@ class TestPipelineWithGuards(unittest.TestCase):
     @mock.patch.object(C, "generate_batch_scored", fake_model_scored)
     def test_a_confident_edit_survives_both_presets(self):
         for name in ("balanced", "strict"):
-            out = C.correct(["སྐད་ཡིག།"], guards=name)[0]
-            self.assertEqual(out, "སྐད་ཡིགས།")
+            out = C.correct([SURE], guards=name)[0]
+            self.assertEqual(out, SURE_FIXED)
 
     @mock.patch.object(C, "generate_batch_scored", fake_model_scored)
     def test_guards_run_before_normalize_and_particle_step(self):
         # the guard puts back the original ཀྱི; the particle step then sees it and, since the
         # syllable before ends in ང, fixes it to གི on its own rule
         out = C.correct([SENT], guards="balanced", fix_particles=True)[0]
-        self.assertEqual(out, "སྐད་ཡིགས།ཁང་གི་ནང་ན།")
+        self.assertEqual(out, "དེ་རིང་སློབ་གྲྭ་ནས་སྐད་ཡིགས།ཁང་གི་ནང་ནས་དཔེ་ཆ་རྙིང་པ་ཁག་ཅིག་རྙེད་སོང་བས་དགའ་པོ་བྱུང་།")
 
     @mock.patch.object(C, "generate_batch_scored", fake_model_scored)
     def test_mantra_line_is_left_alone_when_unsure(self):
-        line = "ཨོཾ་ཀྱི་ཧཱུྃ།"
+        line = "ཨོཾ་ཧཱུྃ་བོད་ཀྱི་པདྨ་ཧཱུྃ་ཞེས་བཟླས་བརྗོད་བྱས་ནས་སེམས་ལ་ཞི་བདེ་ཐོབ།"
         self.assertEqual(C.correct([line], guards="balanced")[0], line)
 
     @mock.patch.object(C, "generate_batch_scored", fake_model_scored)

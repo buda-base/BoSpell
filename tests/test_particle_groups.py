@@ -6,8 +6,8 @@ from tests.stub import C, fake_model
 from tibetan_particles import GROUPS
 from tibetan_spellcheck.config import Settings
 
-QUOTE_WRONG = "ཁྱོད་ཀྱི་མིང་ཅི་ཡིན་ཅེས་དྲིས།"      # ན -> ཞེས
-QUOTE_FIXED = "ཁྱོད་ཀྱི་མིང་ཅི་ཡིན་ཞེས་དྲིས།"
+QUOTE_WRONG = "དགེ་རྒན་གྱིས་སློབ་མ་ལ་ཁྱོད་ཀྱི་མིང་ཅི་ཡིན་ཅེས་དྲིས་པར་སློབ་མས་ཡ་ལན་བཏབ།"  # ན -> ཞེས
+QUOTE_FIXED = "དགེ་རྒན་གྱིས་སློབ་མ་ལ་ཁྱོད་ཀྱི་མིང་ཅི་ཡིན་ཞེས་དྲིས་པར་སློབ་མས་ཡ་ལན་བཏབ།"
 
 
 class TestSettings(unittest.TestCase):
@@ -36,7 +36,7 @@ class TestPipeline(unittest.TestCase):
     @mock.patch.object(C, "generate_batch", fake_model)
     def test_a_shorter_list_runs_only_those_rules(self):
         got = C.correct([QUOTE_WRONG], fix_particles=True, particle_groups=["genitive"])[0]
-        self.assertEqual(got, "ཁྱོད་ཀྱི་མིང་ཅི་ཡིན་ཅེས་དྲིས།")
+        self.assertEqual(got, QUOTE_WRONG)
 
     @mock.patch.object(C, "generate_batch", fake_model)
     def test_correct_passes_the_groups_through(self):

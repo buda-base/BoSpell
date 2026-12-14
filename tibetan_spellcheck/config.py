@@ -36,6 +36,7 @@ class Settings:
     protect_spans: bool = True             # step 4 skips mantra clauses and bracket quotes
     add_shad_space: bool = False           # step 5
     guards: str = "off"                    # off | balanced | strict: reject low-confidence edits
+    check_words: bool = False              # hunspell-bo: drop a non-word suggestion and a real-word swap
     particles_backend: str = "botok"       # botok | regex: botok stops the run at once if Botok cannot load
     particle_groups: tuple = tuple(g for g in GROUPS if g != "connective")   # step 4 rules
 
@@ -43,7 +44,8 @@ class Settings:
         for name, kind in (("num_beams", int), ("max_chunk_chars", int), ("batch_size", int),
                            ("repetition_penalty", float), ("max_new_tokens_ratio", float),
                            ("early_stopping", bool), ("normalize_output", bool),
-                           ("fix_particles", bool), ("protect_spans", bool), ("add_shad_space", bool)):
+                           ("fix_particles", bool), ("protect_spans", bool), ("add_shad_space", bool),
+                           ("check_words", bool)):
             v = getattr(self, name)
             if kind is float and isinstance(v, int) and not isinstance(v, bool):
                 object.__setattr__(self, name, float(v))

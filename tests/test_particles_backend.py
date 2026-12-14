@@ -5,7 +5,7 @@ from unittest import mock
 from tests.stub import C, fake_model
 from tibetan_spellcheck.config import Settings
 
-SENT = "སྐད་ཡིག་ཁང་ཀྱི་ནང་ན།"
+SENT = "དེ་རིང་སློབ་གྲྭ་ནས་སྐད་ཡིག་ཁང་ཀྱི་ནང་ནས་དཔེ་ཆ་རྙིང་པ་རྙེད་སོང་།"
 
 
 class TestParticlesBackend(unittest.TestCase):
@@ -29,7 +29,7 @@ class TestParticlesBackend(unittest.TestCase):
         d = C.correct_detailed([SENT], fix_particles=True, particles_backend="regex")[0]
         self.assertEqual(d["particles"]["backend"], "regex")
         self.assertEqual(d["meta"]["particles_backend"], "regex")
-        self.assertEqual(d["corrected"], "སྐད་ཡིགས་ཁང་གི་ནང་ན།")
+        self.assertEqual(d["corrected"], "དེ་རིང་སློབ་གྲྭ་ནས་སྐད་ཡིགས་ཁང་གི་ནང་ནས་དཔེ་ཆ་རྙིང་པ་རྙེད་སོང་།")
 
     @mock.patch.object(C, "active_backend", lambda: None)
     @mock.patch.object(C, "generate_batch", fake_model)

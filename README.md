@@ -23,7 +23,7 @@ Other folders:
 |---|---|
 | `train.py`, `infer.py`, `option.py`, `metrics.py`, `compute_parameter.py`, `f1_curve.py`, `model/`, `dataloader/` | The original TiSpell training and evaluation code (RoBERTa models); they import each other, so run them from the repository root |
 | `app.py` | The local Gradio demo |
-| `modal_app.py` | The Modal app: a T4, the weight volume, and the hosted page |
+| `modal_app.py` | The Modal app: a CPU container, the weight volume, and the hosted page |
 | `scripts/` | One-off tools: dataset preparation (`prepare_tispell_data/`), audits, the guard tuning and scoring scripts |
 | `scripts/data_tools/` | Dataset builders and analyses (`build_filtered_set.py`, `datachecker.py`, `noop_baseline.py`, `triage_categories.py`, ...); they read paths relative to the repository root |
 | `analysis/` | Notes and generated reports (`analysis/reports/`) |
@@ -81,13 +81,14 @@ the summary. A progress bar shows while it runs.
 
 ## Hosted on Modal
 
-`modal_app.py` serves the same checker on a Modal T4 that scales to zero (`min_containers=0`).
+`modal_app.py` serves the same checker on a Modal CPU container that scales to zero (`min_containers=0`).
 Weights are stored on a Volume named `tispell-weights`, so a later cold start reads them from
-the volume instead of downloading the model again. The container loads them in float16.
+the volume instead of downloading the model again. The container loads them in float32.
 The image pins `transformers==5.17.0`, the version that saved this checkpoint.
 One container runs at a time. It stays up for 60 seconds after the last request, and that
 idle time is billed. A request over 30,000 characters is rejected. The page is at `/ui`.
 `POST /correct` requires a bearer token. Prices are on <https://modal.com/pricing>.
+A T4 needs a card on the workspace. This deploy does not request one.
 
 Install the Modal client once (`pip install modal`) and log in once (`modal setup`) if you have not.
 
@@ -101,18 +102,18 @@ Create the volume:
 
     modal volume create tispell-weights
 
-On 4 December 2026, [Modal's pricing page](https://modal.com/pricing) listed a T4 at $0.000150/s
-($0.54/hour), CPU at $0.0000131 per core per second, and memory at $0.00000222 per GiB per second.
-This app reserves 2 CPU cores and 10 GiB, so a running container is about $0.000198/s
-($0.71/hour, about ₹66/hour at ₹93.04 per dollar). The image build below is CPU time, not a GPU.
-The first request after deploy starts the T4. The container then stays up for 60 seconds.
-One cold request is on the order of a few rupees if startup is about a minute.
+On 4 December 2026, [Modal's pricing page](https://modal.com/pricing) listed CPU at $0.0000131 per core per second
+and memory at $0.00000222 per GiB per second. This app reserves 2 CPU cores and 10 GiB, so a running
+container is about $0.000048/s ($0.17/hour, about ₹16/hour at ₹93.04 per dollar). The image build
+below is CPU time. The first request after deploy starts the container and loads the weights.
+The container then stays up for 60 seconds. One cold request is well under a rupee unless the
+weight download takes several minutes, which is still a few rupees.
 
-Deploy. This builds the image. It does not start a GPU.
+Deploy. This builds the image. It does not start a container until the first request.
 
     modal deploy modal_app.py
 
-The command prints a base URL. The first request to that URL starts a T4 and loads the weights.
+The command prints a base URL. The first request to that URL starts the CPU container and loads the weights.
 
     curl -sS "$URL/health"
     curl -sS -X POST "$URL/correct" \

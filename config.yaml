@@ -28,3 +28,7 @@ add_shad_space: false         # step 5
 #   balanced  fewer wrong edits, some real fixes lost
 #   strict    fewest wrong edits, more real fixes lost
 guards: "off"
+# check_words: ask hunspell-bo about each suggestion. A new syllable it rejects is
+# put back, and so is a swap of one dictionary word for another. The local review
+# app turns this on; the library default stays off so older runs are unchanged.
+check_words: false

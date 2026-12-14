@@ -67,7 +67,8 @@ def build_detail(line_results, settings, meta):
         "corrected": corrected,
         "changed": original != corrected,
         "edits": edits,
-        "guards": {"preset": settings.guards, "rejected": rejected},
+        "guards": {"preset": settings.guards, "check_words": settings.check_words,
+                   "rejected": rejected},
         "particles": {
             "enabled": settings.fix_particles,
             "backend": meta.get("particles_backend"),

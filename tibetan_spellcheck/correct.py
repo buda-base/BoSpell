@@ -5,7 +5,7 @@ import torch
 from tibetan_particles import GROUPS_NEED_BOTOK, active_backend, fix_with_report, protected_spans
 
 from .config import Settings, get_settings
-from .guards import PRESETS, apply_guards
+from .guards import apply_guards, default_dictionary, make_invalid_fn, with_word_check
 from .model import DEVICE, MODEL_ID, get_model
 from .results import LineResult, build_detail
 
@@ -161,6 +161,17 @@ def particle_groups_for(s):
     return [g for g in s.particle_groups if g not in GROUPS_NEED_BOTOK]
 
 
+_word_check = None
+
+
+def _word_checker():
+    """Syllables hunspell-bo rejects. Cached for the life of the process."""
+    global _word_check
+    if _word_check is None:
+        _word_check = make_invalid_fn(default_dictionary())
+    return _word_check
+
+
 def correct_lines_detailed(lines, device=DEVICE, progress=None, settings=None, **overrides):
     """Correct a list of lines and keep what each step did.
 
@@ -179,17 +190,19 @@ def correct_lines_detailed(lines, device=DEVICE, progress=None, settings=None, *
             if part.strip():
                 todo.append(part)
                 owner.append(n)
-    guard = PRESETS[s.guards]
-    chunk_scores = [] if guard else None
+    guard = with_word_check(s.guards, s.check_words)
+    # confidence cuts need beam scores; the dictionary rules do not
+    needs_scores = guard is not None and guard.min_score is not None
+    chunk_scores = [] if needs_scores else None
     outs, bad_chunks = correct_chunks(todo, device, s.batch_size, progress, s, chunk_scores)
     failed = sorted({owner[i] for i in bad_chunks})
     done = iter(outs)
-    done_scores = iter(chunk_scores) if guard else None
+    done_scores = iter(chunk_scores) if needs_scores else None
     results = []
     for n, parts in enumerate(pieces):
         got, bounds, pos = [], [], 0
         for part in parts:
-            sc = next(done_scores) if guard and part.strip() else None
+            sc = next(done_scores) if needs_scores and part.strip() else None
             got.append(next(done) if part.strip() else part)
             bounds.append((pos, pos + len(part), sc))
             pos += len(part)
@@ -203,7 +216,9 @@ def correct_lines_detailed(lines, device=DEVICE, progress=None, settings=None, *
             spans = ()
             if guard.protect:
                 spans = [(p.start, p.end) for p in protected_spans(sent)]
-            out, edits = apply_guards(sent, out, settings=guard, protected=spans, pieces=bounds)
+            invalid = _word_checker() if guard.needs_dictionary else None
+            out, edits = apply_guards(sent, out, settings=guard, invalid=invalid,
+                                      protected=spans, pieces=bounds)
             rejected = [e for e in edits if not e.accepted]
         applied = skipped = []
         if s.normalize_output:

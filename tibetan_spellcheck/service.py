@@ -81,8 +81,21 @@ def bearer_ok(authorization, expected):
     return hmac.compare_digest(token.encode("utf-8"), expected.encode("utf-8"))
 
 
+def _change_note(old, new):
+    """Plain words for one edit: what was there, and what replaced it."""
+    if old and new:
+        return old + " → " + new
+    if new:
+        return "added " + new
+    return "removed " + old
+
+
 def render_diff_html(original, corrected):
-    """HTML of the character changes between two strings. The text is escaped."""
+    """HTML of the character changes between two strings. The text is escaped.
+
+    Each change is a focusable mark. Pointing at it or clicking it shows the
+    old text and the new text.
+    """
     edits = diff_edits(original, corrected)
     if not edits:
         note = '<p class="diff-same">No changes.</p>'
@@ -93,10 +106,17 @@ def render_diff_html(original, corrected):
         pos = 0
         for edit in edits:
             parts.append(html.escape(original[pos:edit["start"]]))
+            mark = []
             if edit["original"]:
-                parts.append('<del class="diff-del">' + html.escape(edit["original"]) + "</del>")
+                mark.append('<del class="diff-del">' + html.escape(edit["original"]) + "</del>")
             if edit["corrected"]:
-                parts.append('<ins class="diff-ins">' + html.escape(edit["corrected"]) + "</ins>")
+                mark.append('<ins class="diff-ins">' + html.escape(edit["corrected"]) + "</ins>")
+            note_text = html.escape(_change_note(edit["original"], edit["corrected"]))
+            parts.append(
+                '<span class="diff-change" tabindex="0">'
+                + "".join(mark)
+                + '<span class="diff-tip">' + note_text + "</span></span>"
+            )
             pos = edit["end"]
         parts.append(html.escape(original[pos:]))
         body = "".join(parts)
@@ -142,26 +162,17 @@ def load_txt(filename, data):
 # the model; the rule is not what is being checked).
 EXAMPLES = [
     {
-        "title": "Missing tsheg",
-        "text": "བཀྲ་ཤིས་ཀྱིས་དཔེ་དེབ་གསར་པ་ཞིགཉོས་བྱུང་།",
-        "note": "A tsheg is missing between ཞིག and ཉོས. The model is what fixes this.",
-        "fix_particles": False,
+        "title": "Spelling and ending",
+        "text": "བངག་གིས་བླ་མའི་གསུང་ལ་ཉན་ནས་དོན་གསལ་པོར་རྟོགས་དོ།",
+        "note": "བངག should be བདག. The model does that. དོ after ས should be སོ. The small-word step does that.",
+        "fix_particles": True,
         "guards": "off",
         "add_shad_space": False,
-        "kind": "model",
-    },
-    {
-        "title": "Spelling",
-        "text": "ཡི་གེ་འདི་དག་གསལ་པོར་ཀློགས།",
-        "note": "A spelling error for the model. Particle fixes stay off.",
-        "fix_particles": False,
-        "guards": "off",
-        "add_shad_space": False,
-        "kind": "model",
+        "kind": "particle",
     },
     {
         "title": "Wrong genitive",
-        "text": "བོད་གྱི་སྐད་ཡིག།",
+        "text": "བོད་གྱི་སྐད་ཡིག་དང་རིག་གཞུང་ནི་མི་རབས་ནས་མི་རབས་སུ་རྒྱུན་འཛིན་བྱེད་དགོས།",
         "note": "གྱི after ད should be ཀྱི. Run with particle fixes on.",
         "fix_particles": True,
         "guards": "off",
@@ -169,9 +180,9 @@ EXAMPLES = [
         "kind": "particle",
     },
     {
-        "title": "Wrong genitive after ང",
-        "text": "ཁང་ཀྱི་ནང་ན།",
-        "note": "ཀྱི after ང should be གི. Run with particle fixes on.",
+        "title": "Wrong la-don",
+        "text": "སློབ་ཕྲུག་རྣམས་སློབ་གྲྭ་གྲོལ་རྗེས་ཕྱི་རོལ་ཏུ་འགྲོ་བཞིན་འདུག",
+        "note": "ཏུ after ལ should be དུ. Run with particle fixes on.",
         "fix_particles": True,
         "guards": "off",
         "add_shad_space": False,
@@ -179,7 +190,7 @@ EXAMPLES = [
     },
     {
         "title": "Already correct",
-        "text": "ཁང་གི་ནང་ན།",
+        "text": "ཁང་གི་ནང་ནས་སློབ་དེབ་རྣམས་བླངས་ཏེ་ཅོག་ཙེའི་སྟེང་དུ་བཞག",
         "note": "གི after ང is already right. The particle step must leave this unchanged.",
         "fix_particles": True,
         "guards": "off",
@@ -188,7 +199,7 @@ EXAMPLES = [
     },
     {
         "title": "Fixed compound",
-        "text": "ཤིན་ཏུ་ཡག་པོ།",
+        "text": "ཁོང་གིས་བྲིས་པའི་རྩོམ་ཡིག་འདི་ནི་ཤིན་ཏུ་ཡག་པོ་དང་གོ་བདེ་བ་ཞིག་འདུག",
         "note": "ཤིན་ཏུ is a fixed compound. The particle step must not rewrite ཏུ.",
         "fix_particles": True,
         "guards": "off",
@@ -197,8 +208,8 @@ EXAMPLES = [
     },
     {
         "title": "Mantra left alone",
-        "text": "ཨོཾ་ཧཱུྃ་བོད་གྱི་པདྨ་ཧཱུྃ།",
-        "note": "གྱི after ད is the wrong genitive, inside a mantra. The particle step must not change a mantra.",
+        "text": "ཨོཾ་ཧཱུྃ་བོད་གྱི་པདྨ་ཧཱུྃ་ཞེས་བཟླས་བརྗོད་བྱས་ནས་སེམས་ལ་ཞི་བདེ་ཐོབ།",
+        "note": "གྱི after ད is the wrong genitive, inside a clause that opens with ཨོཾ. The particle step must not change it.",
         "fix_particles": True,
         "guards": "off",
         "add_shad_space": False,

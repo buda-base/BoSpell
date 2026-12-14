@@ -111,6 +111,7 @@ class TestDiff(unittest.TestCase):
         out = render_diff_html("abc", "aXc")
         self.assertIn('<del class="diff-del">b</del>', out)
         self.assertIn('<ins class="diff-ins">X</ins>', out)
+        self.assertIn("b → X", out)
         self.assertNotIn("No changes.", out)
 
     def test_insert_and_delete(self):
@@ -121,7 +122,9 @@ class TestDiff(unittest.TestCase):
         out = render_diff_html("<script>alert(1)</script>", "ok")
         visible = out
         for tag in ('<div class="diff">', "</div>", '<del class="diff-del">', "</del>",
-                    '<ins class="diff-ins">', "</ins>", '<p class="diff-same">', "</p>"):
+                    '<ins class="diff-ins">', "</ins>", '<p class="diff-same">', "</p>",
+                    '<span class="diff-change" tabindex="0">', '<span class="diff-tip">',
+                    "</span>"):
             visible = visible.replace(tag, "")
         self.assertNotIn("<script>", visible)
         self.assertNotIn("<", visible)

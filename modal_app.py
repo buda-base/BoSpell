@@ -1,9 +1,13 @@
-"""Tibetan spell checker on a Modal T4.
+"""Tibetan spell checker on Modal, on CPU.
 
 One container, scale to zero. Weights stay on the volume `tispell-weights`.
 The page is at /ui. POST /correct requires the bearer token in the Modal secret
 `tispell` (env TISPELL_API_TOKEN). The same secret's HF_TOKEN reads the private
 model repo. Nothing here is a secret.
+
+CPU, not a T4: Modal will not schedule a T4 until the workspace has a card.
+A CPU container stays up when this laptop is off, and stops 60 seconds after
+the last request.
 
 Do not run this file. Deploy steps are in the README.
 """
@@ -17,9 +21,8 @@ CACHE = "/cache"
 # The checkpoint was saved with transformers 5.17 (config scale_decoder_outputs=false).
 # transformers 4 always rescales tied T5 embeddings and does not follow that flag.
 TRANSFORMERS_VERSION = "5.17.0"
-# T4 has no bf16 tensor cores. float16 matched CPU float32 on eight sentences
-# (four of them edits) under transformers 5.17, run on an Apple GPU, not a T4.
-INFERENCE_DTYPE = "float16"
+# float16 matched CPU float32 on eight sentences under transformers 5.17.
+# This deploy has no GPU, so the loader uses float32 on CPU.
 
 image = (
     modal.Image.debian_slim(python_version="3.11")
@@ -30,7 +33,9 @@ image = (
     .pip_install(
         f"transformers=={TRANSFORMERS_VERSION}",
         "sentencepiece",
-        "fastapi",
+        # Gradio 4.44 calls the old Starlette template signature.
+        "fastapi>=0.115.6,<0.116",
+        "starlette>=0.40,<0.42",
         "uvicorn",
         "botok",
         "gradio>=4.44,<5",
@@ -94,7 +99,8 @@ def _install_model():
     else:
         print("downloading weights into the volume", flush=True)
 
-    dtype = {"float16": torch.float16, "float32": torch.float32}[INFERENCE_DTYPE]
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    dtype = torch.float16 if device == "cuda" else torch.float32
     token = os.environ.get("HF_TOKEN") or None
     tok = AutoTokenizer.from_pretrained(model_mod.TOKENIZER_ID, token=token)
     try:
@@ -103,11 +109,11 @@ def _install_model():
     except TypeError:
         model = T5ForConditionalGeneration.from_pretrained(
             model_mod.MODEL_ID, token=token, torch_dtype=dtype)
-    model = model.to("cuda").eval()
+    model = model.to(device).eval()
     model.generation_config.max_length = None
     with model_mod._lock:
         model_mod._loaded = (tok, model)
-    print(f"ready {model_mod.MODEL_ID} cuda {model.dtype}", flush=True)
+    print(f"ready {model_mod.MODEL_ID} {device} {model.dtype}", flush=True)
     if not cached:
         weights.commit()
         print("committed weights to the volume", flush=True)
@@ -115,7 +121,6 @@ def _install_model():
 
 @app.cls(
     image=image,
-    gpu="T4",
     volumes={CACHE: weights},
     secrets=[secret],
     min_containers=0,

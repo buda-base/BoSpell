@@ -13,8 +13,13 @@ from tests.stub import C, fake_model
 from tibetan_spellcheck.config import ENV_VAR, Settings
 from tibetan_spellcheck.results import diff_edits
 
-TEXT = "བོད་ཀྱི་སྐད་ཡིག།ཁང་ཀྱི་ནང་ན།\nཡུལ་ཀྱི་མི་མང་།"
-MANTRA_LINE = "ཨོཾ་ཧཱུྃ་བོད་ཀྱི་པདྨ་ཧཱུྃ།"
+TEXT = ("དེ་རིང་བོད་ཀྱི་སྐད་ཡིག།ཁང་ཀྱི་ནང་ནས་དཔེ་ཆ་རྙིང་པ་རྙེད་སོང་།\n"
+        "ས་གནས་དེའི་ཡུལ་ཀྱི་མི་མང་རྣམས་སྟོན་ཐོག་ལ་དགའ་སྟོན་བྱས།")
+MANTRA_LINE = "ཨོཾ་ཧཱུྃ་བོད་ཀྱི་པདྨ་ཧཱུྃ་ཞེས་བཟླས་བརྗོད་བྱས་ནས་སེམས་ལ་ཞི་བདེ་ཐོབ།"
+STUB = ("དེ་རིང་བོད་གྱི་སྐད་ཡིགས།ཁང་གྱི་ནང་ནས་དཔེ་ཆ་རྙིང་པ་རྙེད་སོང་།\n"
+        "ས་གནས་དེའི་ཡུལ་གྱི་མི་མང་རྣམས་སྟོན་ཐོག་ལ་དགའ་སྟོན་བྱས།")
+STUB_FIXED = ("དེ་རིང་བོད་ཀྱི་སྐད་ཡིགས།ཁང་གི་ནང་ནས་དཔེ་ཆ་རྙིང་པ་རྙེད་སོང་།\n"
+              "ས་གནས་དེའི་ཡུལ་གྱི་མི་མང་རྣམས་སྟོན་ཐོག་ལ་དགའ་སྟོན་བྱས།")
 
 
 def apply_edits(original, edits):
@@ -31,11 +36,11 @@ class TestDefaultsAreUnchanged(unittest.TestCase):
 
     def test_defaults_run_no_particle_step(self):
         out = C.correct([TEXT])[0]
-        self.assertEqual(out, "བོད་གྱི་སྐད་ཡིགས།ཁང་གྱི་ནང་ན།\nཡུལ་གྱི་མི་མང་།")   # the stub's wrong particles stay
+        self.assertEqual(out, STUB)   # the stub's wrong particles stay
 
     def test_fix_particles_flag_turns_step_4_on(self):
         out = C.correct([TEXT], fix_particles=True)[0]
-        self.assertEqual(out, "བོད་ཀྱི་སྐད་ཡིགས།ཁང་གི་ནང་ན།\nཡུལ་གྱི་མི་མང་།")
+        self.assertEqual(out, STUB_FIXED)
 
     def test_correct_lines_returns_the_old_shape(self):
         results, failed = C.correct_lines(TEXT.split("\n"))
@@ -59,7 +64,7 @@ class TestPrecedence(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_config_file_turns_step_4_on(self):
-        self.assertEqual(C.correct([TEXT])[0].split("\n")[1], "ཡུལ་གྱི་མི་མང་།")
+        self.assertEqual(C.correct([TEXT])[0].split("\n")[1], STUB_FIXED.split("\n")[1])
         self.assertIn("ཁང་གི", C.correct([TEXT])[0])
 
     def test_explicit_argument_beats_the_file(self):
@@ -110,13 +115,13 @@ class TestDetailedOutput(unittest.TestCase):
         self.assertNotEqual(e["found"], e["expected"])
 
     def test_clean_text_does_not_trigger_step_4(self):
-        d = C.correct_detailed(["ཁང་གི་ནང་ན།"], fix_particles=True)[0]
+        d = C.correct_detailed(["ཁང་གི་ནང་ནས་སློབ་དེབ་རྣམས་བླངས་ཏེ་ཅོག་ཙེའི་སྟེང་དུ་བཞག"], fix_particles=True)[0]
         self.assertFalse(d["particles"]["triggered"])
         self.assertFalse(d["changed"])
         self.assertEqual(d["edits"], [])
 
     def test_protected_mantra_line_is_reported_as_skipped_and_left_alone(self):
-        d = C.correct_detailed([MANTRA_LINE + "\n" + "བོད་ཀྱི་སྐད།"], fix_particles=True)[0]
+        d = C.correct_detailed([MANTRA_LINE + "\n" + "བོད་ཀྱི་སྐད་དང་རིག་གཞུང་ནི་མི་རབས་ནས་མི་རབས་སུ་རྒྱུན་འཛིན་བྱེད་དགོས།"], fix_particles=True)[0]
         p = d["particles"]
         self.assertTrue(p["triggered"])                          # the prose line was fixed
         self.assertTrue(all(e["line"] == 1 for e in p["applied"]))
@@ -150,7 +155,7 @@ class TestDetailedOutput(unittest.TestCase):
         json.dumps(C.correct_detailed([TEXT], fix_particles=True), ensure_ascii=False)
 
     def test_multiple_texts_are_independent(self):
-        a, b = C.correct_detailed([TEXT, "ཁང་གི་ནང་ན།"], fix_particles=True)
+        a, b = C.correct_detailed([TEXT, "ཁང་གི་ནང་ནས་སློབ་དེབ་རྣམས་བླངས་ཏེ་ཅོག་ཙེའི་སྟེང་དུ་བཞག"], fix_particles=True)
         self.assertTrue(a["changed"])
         self.assertFalse(b["changed"])
         self.assertEqual(b["meta"]["lines"], 1)
@@ -194,8 +199,8 @@ class TestCli(unittest.TestCase):
         self.assertEqual(d["original"], TEXT.split("\n")[0])
 
     def test_text_plain_output_is_unchanged_in_shape(self):
-        code, out = self.run_cli(["--text", "བོད་ཀྱི་སྐད།"])
-        self.assertEqual(out.strip(), "བོད་གྱི་སྐད།")
+        code, out = self.run_cli(["--text", "བོད་ཀྱི་སྐད་དང་རིག་གཞུང་ནི་མི་རབས་ནས་མི་རབས་སུ་རྒྱུན་འཛིན་བྱེད་དགོས།"])
+        self.assertEqual(out.strip(), "བོད་གྱི་སྐད་དང་རིག་གཞུང་ནི་མི་རབས་ནས་མི་རབས་སུ་རྒྱུན་འཛིན་བྱེད་དགོས།")
 
     def test_file_json_output(self):
         src = self.dir / "in.txt"
@@ -215,10 +220,11 @@ class TestCli(unittest.TestCase):
     def test_config_flag_and_no_flag_override(self):
         cfgfile = self.dir / "c.json"
         cfgfile.write_text(json.dumps({"fix_particles": True}))
-        _, on = self.run_cli(["--text", "ཁང་ཀྱི་ནང་ན།", "--config", str(cfgfile)])
-        _, off = self.run_cli(["--text", "ཁང་ཀྱི་ནང་ན།", "--config", str(cfgfile), "--no-fix-particles"])
-        self.assertEqual(on.strip(), "ཁང་གི་ནང་ན།")
-        self.assertEqual(off.strip(), "ཁང་གྱི་ནང་ན།")
+        house = "ཁང་ཀྱི་ནང་ནས་དཔེ་ཆ་རྙིང་པ་ཁག་ཅིག་རྙེད་སོང་བས་དགའ་པོ་བྱུང་།"
+        _, on = self.run_cli(["--text", house, "--config", str(cfgfile)])
+        _, off = self.run_cli(["--text", house, "--config", str(cfgfile), "--no-fix-particles"])
+        self.assertEqual(on.strip(), "ཁང་གི་ནང་ནས་དཔེ་ཆ་རྙིང་པ་ཁག་ཅིག་རྙེད་སོང་བས་དགའ་པོ་བྱུང་།")
+        self.assertEqual(off.strip(), "ཁང་གྱི་ནང་ནས་དཔེ་ཆ་རྙིང་པ་ཁག་ཅིག་རྙེད་སོང་བས་དགའ་པོ་བྱུང་།")
 
 
 if __name__ == "__main__":
