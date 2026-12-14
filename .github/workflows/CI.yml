@@ -45,6 +45,13 @@ jobs:
         git clone --depth 1 https://github.com/eroux/hunspell-bo "$RUNNER_TEMP/hunspell-bo"
         echo "TISPELL_HUNSPELL_DIC=$RUNNER_TEMP/hunspell-bo/bo" >> "$GITHUB_ENV"
 
+    - name: Install hunspell and the Tibetan dictionary
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y hunspell
+        git clone --depth 1 https://github.com/eroux/hunspell-bo "$RUNNER_TEMP/hunspell-bo"
+        echo "TISPELL_HUNSPELL_DIC=$RUNNER_TEMP/hunspell-bo/bo" >> "$GITHUB_ENV"
+
     - name: Test the spell checker
       run: PYTHONPATH=src pytest tests
 
