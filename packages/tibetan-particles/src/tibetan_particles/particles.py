@@ -43,16 +43,17 @@ Report = namedtuple("Report", "text applied skipped")
 
 
 def _load_ambiguous():
-    """Syllables after which a particle form varies in real text: the second-suffix-ད list plus the
-    syllables learned from BoCorpus (scripts/particles/learn_ambiguous.py). Missing file = empty."""
+    """Syllables after which a particle form varies in real text, learned from BoCorpus
+    (scripts/particles/learn_ambiguous.py). The second-suffix-ད syllables are handled in rules.py
+    (DA_DRAG). Missing file = empty."""
     try:
         d = json.loads((Path(__file__).parent / "data" / "ambiguous.json").read_text(encoding="utf-8"))
     except OSError:
-        return {}, frozenset()
-    return {k: frozenset(v) for k, v in d.items() if k != "second_suffix_da"}, frozenset(d.get("second_suffix_da", ()))
+        return {}
+    return {k: frozenset(v) for k, v in d.items() if k != "second_suffix_da"}
 
 
-AMBIGUOUS, SECOND_SUFFIX_DA = _load_ambiguous()
+AMBIGUOUS = _load_ambiguous()
 IMPERATIVE_NEXT = frozenset({"ཤིག", "ཞིག", "ཅིག"})      # X་གྱིས་ཤིག: གྱིས is the imperative of བྱེད, not the agentive
 
 
@@ -61,14 +62,13 @@ def _family(group, found):
 
 
 def _unsafe(text, group, found, prev_syllable, end):
-    """True when a swap here would change something that is not a mistake: a syllable with a hidden
-    second suffix ད or one whose particle varies in the corpus, the imperative གྱིས ཤིག, and ཡང་དག
-    ("genuine"), where ཡང is not a particle."""
-    if prev_syllable in SECOND_SUFFIX_DA or prev_syllable in AMBIGUOUS.get(_family(group, found), ()):
+    """True when a swap here would change something that is not a mistake: a syllable whose particle
+    varies in the corpus, the imperative གྱིས ཤིག, and ཡང་དག ("genuine"), where ཡང is not a particle."""
+    if prev_syllable in AMBIGUOUS.get(_family(group, found), ()):
         return True
     nxt = re.match("་([^་།\\s]+)", text[end:])
     nxt = nxt.group(1) if nxt else ""
-    if found in AGENTIVE and nxt in IMPERATIVE_NEXT:
+    if found in AGENTIVE and (nxt in IMPERATIVE_NEXT or nxt == ""):    # an agentive never ends a clause: ཤེས་གྱིས། is imperative
         return True
     return found in ("ཡང", "ཀྱང") and nxt == "དག"
 
@@ -105,7 +105,8 @@ def _string_edits(text, group):
             if _overlaps(m.start(), m.end(), protected):
                 continue
             found, expected = m.group(3), variant.table[m.group(2)]
-            if found not in variant.accepted(m.group(1), m.group(2)):
+            if found not in variant.accepted(m.group(1), m.group(2)) \
+                    and not _unsafe(text, group.name, found, m.group(1), m.end(3)):
                 out.append(Edit(m.start(3), m.end(3), found, expected))
     return out
 
@@ -136,7 +137,8 @@ def _botok_edits(text, toks, group):
         # Rewriting an existing ཤིང is only safe right after a verb; otherwise leave it.
         if base == "ཤིང" and expected != base and prev.pos != "VERB":
             continue
-        if base not in variant.accepted(last, last[-1]):
+        if base not in variant.accepted(last, last[-1]) \
+                and not _unsafe(text, group.name, base, last, tok.start + len(base)):
             out.append(Edit(tok.start, tok.start + len(base), base, expected))
     return out
 

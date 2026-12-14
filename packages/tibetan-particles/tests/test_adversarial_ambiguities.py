@@ -60,15 +60,14 @@ class TestAdversarialUnchanged(unittest.TestCase):
                 self.assertEqual(fix_genitive_particles(text, use_botok), text)
 
 
-# Real corpus text the rule changes although it is probably not an error: a repeated phrase that takes
-# ཀྱིས after ན. Kept here so it stays visible; not in the "must be unchanged" table above.
+# Real corpus text the rule used to change although it is not an error: རྐྱེན་ཀྱིས (13% of the uses of རྐྱེན
+# with an agentive in BoCorpus). Fixed by data/ambiguous.json (scripts/particles/learn_ambiguous.py).
 KNOWN_FALSE_POSITIVES = [
     "ཇི་ལྟར་རྐྱེན་ཀྱིས་འབྱུང་བ་ཡིན།",
 ]
 
 
 class TestKnownFalsePositives(unittest.TestCase):
-    @unittest.expectedFailure
     def test_repeated_phrase_after_na_is_unchanged(self):
         for text in KNOWN_FALSE_POSITIVES:
             self.assertEqual(fix_genitive_particles(text, False), text)

@@ -6,8 +6,8 @@ from tests.stub import C, fake_model
 from tibetan_particles import GROUPS
 from tibetan_spellcheck.config import Settings
 
-QUOTE_WRONG = "དགེ་རྒན་གྱིས་སློབ་མ་ལ་ཁྱོད་ཀྱི་མིང་ཅི་ཡིན་ཅེས་དྲིས་པར་སློབ་མས་ཡ་ལན་བཏབ།"  # ན -> ཞེས
-QUOTE_FIXED = "དགེ་རྒན་གྱིས་སློབ་མ་ལ་ཁྱོད་ཀྱི་མིང་ཅི་ཡིན་ཞེས་དྲིས་པར་སློབ་མས་ཡ་ལན་བཏབ།"
+QUOTE_WRONG = "དགེ་རྒན་གྱིས་སློབ་མ་ལ་ཁྱོད་ཀྱི་མིང་ཅི་ལགས་ཅེས་དྲིས་པར་སློབ་མས་ཡ་ལན་བཏབ།"  # ས -> ཞེས
+QUOTE_FIXED = "དགེ་རྒན་གྱིས་སློབ་མ་ལ་ཁྱོད་ཀྱི་མིང་ཅི་ལགས་ཞེས་དྲིས་པར་སློབ་མས་ཡ་ལན་བཏབ།"
 
 
 class TestSettings(unittest.TestCase):
