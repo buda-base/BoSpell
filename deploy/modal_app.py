@@ -16,7 +16,7 @@ from pathlib import Path
 
 import modal
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 CACHE = "/cache"
 # The checkpoint was saved with transformers 5.17 (config scale_decoder_outputs=false).
 # transformers 4 always rescales tied T5 embeddings and does not follow that flag.
@@ -53,8 +53,8 @@ image = (
         ignore=["**/__pycache__", "**/*.pyc", "**/*egg-info", "**/tests", "**/.pytest_cache"],
     )
     .add_local_dir(
-        ROOT / "tibetan_spellcheck",
-        remote_path="/opt/src/tibetan_spellcheck",
+        ROOT / "src",
+        remote_path="/opt/src/src",
         copy=True,
         ignore=["**/__pycache__", "**/*.pyc"],
     )

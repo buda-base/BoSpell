@@ -26,5 +26,9 @@ botok-rs = ["tibetan-particles[botok-rs]"]
 [project.scripts]
 tibetan-spellcheck = "tibetan_spellcheck.cli:main"
 
-[tool.setuptools]
-packages = ["tibetan_spellcheck"]
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
