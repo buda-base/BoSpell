@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "tibetan-spellcheck"
 version = "0.1.0"
 description = "Tibetan spell checker built on BDRC/tibetan-byt5-v12b, with a CLI and a REST API."
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = [
     "tibetan-particles",
     "torch",
@@ -18,10 +18,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+dev = ["pytest", "pytest-cov", "pre-commit", "pyyaml"]
 demo = ["gradio>=4.44"]
 yaml = ["pyyaml"]
-botok = ["tibetan-particles[botok]"]
 botok-rs = ["tibetan-particles[botok-rs]"]
+
+[project.urls]
+Homepage = "https://github.com/buda-base/BoSpell"
+"Bug Tracker" = "https://github.com/buda-base/BoSpell/issues"
 
 [project.scripts]
 tibetan-spellcheck = "tibetan_spellcheck.cli:main"

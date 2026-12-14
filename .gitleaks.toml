@@ -1,0 +1,11 @@
+title = "BoSpell gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Import lines that look like keys to the generic-api-key rule"
+regexTarget = "line"
+regexes = [
+  '''^\s*from transformers import AutoTokenizer, T5ForConditionalGeneration\s*$''',
+]

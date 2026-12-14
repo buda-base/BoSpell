@@ -19,3 +19,12 @@ wandb/
 dataset/synthetic_v1/
 target/
 *.so
+
+# local only
+.env
+.env.*
+external/
+*.egg-info/
+build/
+.coverage
+.pytest_cache/
