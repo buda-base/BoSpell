@@ -20,18 +20,37 @@ Measured so far (Mac CPU, not GPU, so only relative numbers matter):
 
 ## Commands
 
-1. Wylie training data (done; 230,922 train rows kept of 232,656):
-   `python3 scripts/optimized/make_wylie_data.py --in-dir data/v12b_resplit --out-dir data/optimized/wylie_v12b`
-2. Train (GPU):
-   `python3 scripts/train/train_byt5.py --diff data/optimized/wylie_v12b/differing_pairs.csv --ident data/optimized/wylie_v12b/identical_pairs.csv --model google/byt5-small --out weights/byt5s-wylie --bf16 --max-len 384 --epochs 5 --bs 32 --grad-accum 1 --lr 3e-4 --run-name byt5s-wylie`
-3. Convert:
-   `ct2-transformers-converter --model weights/byt5s-wylie/best --output_dir weights/byt5s-wylie-ct2-int8 --quantization int8 --force`
-   (CTranslate2 needs a tokenizer in the model folder: copy one with
-   `python3 -c "from transformers import AutoTokenizer as T; T.from_pretrained('google/byt5-small').save_pretrained('weights/byt5s-wylie/best')"` first.)
-4. Predict and score (same test set and scorer as v12b):
-   `python3 scripts/optimized/predict_ct2.py --ct2 weights/byt5s-wylie-ct2-int8 --wylie --out eval/predictions/pred_byt5s_wylie_int8.csv`
-   `python3 scripts/eval/score_normalized.py --pred eval/predictions/pred_byt5s_wylie_int8.csv --gold data/v11_resplit/differing_pairs_reannotated_test.csv --out-dir analysis/score_byt5s_wylie_int8`
-   On GPU add `--device cuda`.
+1. Wylie training data (`make_wylie_data.py`). v11 (81,286 train rows) is on Hugging Face as the private dataset
+   `Yontenn/tibetan-spell-wylie-v11`; v12b gives 230,922 train rows:
+   `python3 scripts/optimized/make_wylie_data.py --in-dir data/v11_resplit --out-dir data/optimized/wylie_v11`
+2. Train on a GPU (Vast, about 1 hour on a 4090 for v11). The v12b_transfer model was 4 epochs, effective batch 48, lr 3e-4, bf16:
+   ```
+   hf download Yontenn/tibetan-spell-wylie-v11 --repo-type dataset --local-dir tispell-data   # HF_TOKEN for a private repo
+   cd tispell-data
+   python train_byt5.py --diff differing_pairs.csv --ident identical_pairs.csv --model google/byt5-small \
+     --out weights/byt5s-wylie-v11 --bf16 --max-len 384 --epochs 5 --bs 32 --grad-accum 1 --lr 3e-4 --run-name byt5s-wylie-v11
+   hf upload Yontenn/byt5s-wylie-v11 weights/byt5s-wylie-v11/best . --private
+   ```
+3. Convert, predict and score in one go (CPU; add `--device cuda` on a GPU, `--limit 200` for a quick check, which skips scoring):
+   `scripts/optimized/run_eval.sh Yontenn/byt5s-wylie-v11 byt5s-wylie-v11`
+   It runs, in order: `convert_ct2.py` (int8, fixes `tie_word_embeddings` and adds the byT5 tokenizer), `predict_ct2.py --wylie`
+   (speed goes to `analysis/<name>_int8_speed.txt`), and `scripts/eval/score_normalized.py` on the 3,839-row test set.
+   For a Tibetan-script model such as v12b: `WYLIE=0 scripts/optimized/run_eval.sh weights/v12b_transfer v12b`.
 
-v12b untied copy for CTranslate2: the checkpoint's `config.json` says `tie_word_embeddings: true` but the trained output layer is stored
-separately, so set it to `false` (and use the `google/byt5-small` tokenizer) before converting, or the output is junk.
+Compare the scores with v12b (correction F1 0.647 on all rows, 0.376 on real text) and the speed with `v12b` int8 on the same machine.
+
+Why `convert_ct2.py` exists: a checkpoint's `config.json` can say `tie_word_embeddings: true` while the trained output layer is stored
+separately (v12b is like this, and so is any model fine-tuned from `google/byt5-small`). Converted as-is, the output is junk.
+
+## ONNX Runtime
+
+`python3 scripts/optimized/convert_onnx.py --model Yontenn/byt5s-wylie-v11 --out weights/byt5s-wylie-v11-onnx --target arm64`
+writes `-fp32` (the export) and `-int8` (dynamic int8, encoder and merged decoder). `--target` is the instruction set of the CPU that
+will run it (`arm64`, `avx2`, `avx512`, `avx512_vnni`); quantize on that kind of CPU. Score it with
+`predict_ct2.py --onnx weights/byt5s-wylie-v11-onnx-int8 --wylie ...`, then `score_normalized.py` as above.
+
+- Export needs `transformers==4.48.3` with `optimum-onnx`; newer versions broke generation.
+- optimum sizes the empty key/value cache as `d_model // heads` (245); byT5-small uses `d_kv` = 64. After loading with
+  `ORTModelForSeq2SeqLM`, set `model.decoder.embed_size_per_head = model.config.d_kv`.
+- Measured on a Mac CPU (same 200 rows): CTranslate2 int8 7.3 chunks/s, 1.4 GB RAM; ONNX int8 6.0 chunks/s, 2.7 GB RAM.
+  Scores are the same (correction F1 0.700 and 0.707 on all rows).
